@@ -111,6 +111,8 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
         missingConfig: process.env.THESYS_API_KEY
           ? undefined
           : "THESYS_API_KEY is not set. Add it to .env, or set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL to use any OpenAI-compatible API.",
+        provider: "thesys",
+        baseUrl: process.env.THESYS_BASE_URL ?? "https://api.thesys.dev/v1/embed",
       };
 
   // Created on first request so the app builds without any keys set.
@@ -128,20 +130,126 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
     }
     let input: ResponseInputItem[] | null;
     let sessionId: string | null = null;
+    let requestConfig: Record<string, unknown> | null = null;
     try {
-      const body = JSON.parse(raw) as { messages?: unknown; threadId?: unknown };
+      const body = JSON.parse(raw) as { messages?: unknown; threadId?: unknown; config?: unknown };
       input = toInput(body.messages);
       sessionId = sessionIdOf(body.threadId);
+      requestConfig = body.config && typeof body.config === "object" ? (body.config as Record<string, unknown>) : null;
     } catch {
       input = null;
     }
     if (!input) return Response.json({ error: { message: "messages must be a non-empty array" } }, { status: 400 });
 
+    // Resolve backend per request so the /settings page can override env-based defaults.
+    const cfg = requestConfig ?? {};
+    const hasConfig = Boolean(cfg.apiKey || cfg.baseUrl || cfg.model || cfg.mode || cfg.provider);
+    const useCloud = hasConfig
+      ? cfg.mode === "cloud" || cfg.provider === "thesys"
+      : !direct;
+    const effortSetting =
+      typeof cfg.reasoningEffort === "string" && cfg.reasoningEffort
+        ? cfg.reasoningEffort
+        : process.env.LLM_REASONING_EFFORT ?? "low";
+    const effortValue = effortSetting === "default" || effortSetting === "" ? undefined : (effortSetting as ReasoningEffort);
+
+    const backend = hasConfig
+      ? useCloud
+        ? {
+            kind: "cloud" as const,
+            name: "OpenUI Gateway",
+            model: (typeof cfg.model === "string" && cfg.model) || process.env.THESYS_MODEL || "openai/gpt-6.1-sol",
+            instructions: generateSystemPrompt({
+              cloud: true,
+              library: librarySpec,
+              promptOptions: { examples: promptOptions.examples, additionalRules: promptOptions.additionalRules },
+            }),
+            connect: () =>
+              new OpenAI({
+                apiKey: (typeof cfg.apiKey === "string" && cfg.apiKey) || process.env.THESYS_API_KEY || "",
+                baseURL: (typeof cfg.baseUrl === "string" && cfg.baseUrl) || process.env.THESYS_BASE_URL || "https://api.thesys.dev/v1/embed",
+              }),
+            missingConfig:
+              (typeof cfg.apiKey === "string" && cfg.apiKey) || process.env.THESYS_API_KEY
+                ? undefined
+                : "THESYS_API_KEY is not set. Add it in /settings or .env.",
+            provider: "thesys",
+            baseUrl: (typeof cfg.baseUrl === "string" && cfg.baseUrl) || process.env.THESYS_BASE_URL || "https://api.thesys.dev/v1/embed",
+          }
+        : {
+            kind: "direct" as const,
+            name:
+              cfg.provider === "ollama"
+                ? "Ollama"
+                : cfg.provider === "gemini"
+                  ? "Gemini"
+                  : cfg.provider === "openrouter"
+                    ? "OpenRouter"
+                    : "LLM",
+            model:
+              (typeof cfg.model === "string" && cfg.model) ||
+              (cfg.provider === "ollama" ? process.env.OLLAMA_MODEL || "qwen3.8:27b" : process.env.LLM_MODEL || ""),
+            instructions: generateSystemPrompt({ library: librarySpec, promptOptions }),
+            connect: () =>
+              new OpenAI({
+                apiKey:
+                  (typeof cfg.apiKey === "string" && cfg.apiKey) ||
+                  (cfg.provider === "ollama" ? "ollama" : process.env.LLM_API_KEY || "none"),
+                baseURL:
+                  (typeof cfg.baseUrl === "string" && cfg.baseUrl) ||
+                  (cfg.provider === "ollama"
+                    ? process.env.OLLAMA_BASE_URL || "http://localhost:11434/v1"
+                    : process.env.LLM_BASE_URL || ""),
+              }),
+            missingConfig:
+              ((typeof cfg.model === "string" && cfg.model) ||
+                (cfg.provider === "ollama" ? process.env.OLLAMA_MODEL : process.env.LLM_MODEL))
+                ? undefined
+                : "Model is not set. Choose one in /settings.",
+            provider: (typeof cfg.provider === "string" && cfg.provider) || "custom",
+            baseUrl:
+              (typeof cfg.baseUrl === "string" && cfg.baseUrl) ||
+              (cfg.provider === "ollama"
+                ? process.env.OLLAMA_BASE_URL || "http://localhost:11434/v1"
+                : process.env.LLM_BASE_URL || ""),
+          }
+      : direct
+        ? {
+            kind: "direct" as const,
+            name: direct.name,
+            model: direct.model ?? "",
+            instructions: generateSystemPrompt({ library: librarySpec, promptOptions }),
+            connect: () => new OpenAI({ apiKey: direct.apiKey ?? "none", baseURL: direct.baseURL }),
+            missingConfig: direct.model ? undefined : "LLM_MODEL is not set. Set it to the model id your LLM_BASE_URL serves.",
+            provider: direct.baseURL?.includes("openrouter")
+              ? "openrouter"
+              : direct.baseURL?.includes("generativelanguage")
+                ? "gemini"
+                : direct.name === "Ollama"
+                  ? "ollama"
+                  : "custom",
+            baseUrl: direct.baseURL,
+          }
+        : {
+            kind: "cloud" as const,
+            name: "OpenUI Gateway",
+            model: process.env.THESYS_MODEL ?? "openai/gpt-6.1-sol",
+            instructions: generateSystemPrompt({
+              cloud: true,
+              library: librarySpec,
+              promptOptions: { examples: promptOptions.examples, additionalRules: promptOptions.additionalRules },
+            }),
+            connect: () => new OpenAI({ apiKey: process.env.THESYS_API_KEY, baseURL: process.env.THESYS_BASE_URL ?? "https://api.thesys.dev/v1/embed" }),
+            missingConfig: process.env.THESYS_API_KEY
+              ? undefined
+              : "THESYS_API_KEY is not set. Add it to .env, or set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL to use any OpenAI-compatible API.",
+          };
+
     if (backend.missingConfig) return Response.json({ error: { message: backend.missingConfig } }, { status: 500 });
 
     let events: AsyncIterable<unknown>;
     try {
-      client ??= backend.connect();
+      const client = backend.connect();
       events =
         backend.kind === "cloud"
           ? await client.responses.create(
@@ -152,7 +260,7 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
                 store: false,
                 // The longest answers (a game in HtmlView) are about 2,500 tokens; this only stops runaways.
                 max_output_tokens: MAX_OUTPUT_TOKENS,
-                ...(effort ? { reasoning: { effort } } : {}),
+                ...(effortValue ? { reasoning: { effort: effortValue } } : {}),
                 stream: true,
               },
               {
@@ -168,7 +276,12 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
                   messages: [{ role: "system", content: backend.instructions }, ...toChatMessages(input)],
                   stream: true,
                   // OpenRouter reads reasoning.effort; OpenAI-style servers read reasoning_effort.
-                  ...(effort ? { reasoning_effort: effort, reasoning: { effort } } : {}),
+                  // Gemini's OpenAI-compatible endpoint rejects the nested "reasoning" field.
+                  ...(effortValue
+                    ? backend.provider === "openrouter" || String(backend.baseUrl ?? "").includes("openrouter")
+                      ? { reasoning_effort: effortValue, reasoning: { effort: effortValue } }
+                      : { reasoning_effort: effortValue }
+                    : {}),
                 } as ChatCompletionCreateParamsStreaming,
                 { signal: req.signal },
               ),
