@@ -13,6 +13,7 @@ import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCros
 import { runLibraryAction } from "@/lib/actions";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
+import { loadSettings, settingsToConfig } from "@/lib/settings";
 import { webUrl } from "@/lib/components/style";
 import { library } from "@/lib/library";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
@@ -45,6 +46,20 @@ const llm = fetchLLM({
   url: withBase("/api/chat"),
   streamAdapter: openAIResponsesAdapter(),
   messageFormat: openAIConversationMessageFormat,
+  fetch: async (input, init) => {
+    const settings = loadSettings();
+    const config = settingsToConfig(settings);
+    let body: Record<string, unknown> = {};
+    if (init?.body) {
+      try {
+        body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+    }
+    body.config = config;
+    return fetch(input, { ...init, body: JSON.stringify(body) });
+  },
 });
 
 // Threads and messages persist in localStorage (created once, on the client).
@@ -60,6 +75,25 @@ export default function Home() {
   // The library reads its mode from its own ThemeProvider, not from AgentInterface's theme.
   return (
     <ThemeProvider mode="light">
+      <a
+        href={withBase("/settings")}
+        style={{
+          position: "fixed",
+          right: 16,
+          top: 16,
+          zIndex: 50,
+          borderRadius: 9999,
+          border: "1px solid var(--openui-border-default, rgba(0,0,0,0.12))",
+          background: "var(--openui-background, #fff)",
+          padding: "6px 12px",
+          fontSize: 14,
+          boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
+          textDecoration: "none",
+          color: "var(--openui-foreground, #111)",
+        }}
+      >
+        ⚙️ Налаштування
+      </a>
       <div className="chat-shell">
         <AgentInterface
           llm={llm}
