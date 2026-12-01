@@ -87,18 +87,11 @@ export default function Home() {
           components={{ UserMessage: AttachmentUserMessage }}
         >
           <AgentInterface.ThreadHeader showChatTitle={false} />
-          <AgentInterface.Sidebar>
-            <AgentInterface.SidebarHeader logo={<img src={withBase("/shiro-face.svg")} alt="" className="welcome-mascot" />} agentName="OpenUI" />
-            <AgentInterface.SidebarContent>
-              <AgentInterface.ThreadList />
-            </AgentInterface.SidebarContent>
-            <AgentInterface.SidebarSeparator />
-            <AgentInterface.SidebarFooter>
-              <AgentInterface.SidebarItem icon={<Settings size={16} />} onClick={() => (window.location.href = withBase("/settings"))}>
-                Налаштування
-              </AgentInterface.SidebarItem>
-            </AgentInterface.SidebarFooter>
-          </AgentInterface.Sidebar>
+          <AgentInterface.SidebarFooter>
+            <AgentInterface.SidebarItem icon={<Settings size={16} />} onClick={() => (window.location.href = withBase("/settings"))}>
+              Налаштування
+            </AgentInterface.SidebarItem>
+          </AgentInterface.SidebarFooter>
           <AgentInterface.Welcome className="openui-agent-welcome-screen--with-composer" glowAnimation>
             <WelcomeWithAttachments
               image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
