@@ -2,17 +2,13 @@
 import "@/lib/devtools";
 import "@openuidev/react-ui/styles/index.css";
 
-import {
-  AgentInterface,
-  fetchLLM,
-  openAIConversationMessageFormat,
-  openAIResponsesAdapter,
-} from "@openuidev/react-ui";
+import { AgentInterface, fetchLLM, openAIResponsesAdapter } from "@openuidev/react-ui";
 import type { ActionEvent } from "@openuidev/react-lang";
 import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
+import { attachmentMessageFormat } from "@/lib/chat/message-format";
 import { loadSettings, settingsToConfig } from "@/lib/settings";
 import { webUrl } from "@/lib/components/style";
 import { library } from "@/lib/library";
@@ -48,7 +44,7 @@ const starters = [
 const llm = fetchLLM({
   url: withBase("/api/chat"),
   streamAdapter: openAIResponsesAdapter(),
-  messageFormat: openAIConversationMessageFormat,
+  messageFormat: attachmentMessageFormat,
   fetch: async (input, init) => {
     const settings = loadSettings();
     const config = settingsToConfig(settings);

@@ -1,7 +1,7 @@
 "use client";
 
 import { IconButton, useThread } from "@openuidev/react-ui";
-import { ArrowUp, FileText, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, Paperclip, Square, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import {
   MAX_ATTACHMENTS,
@@ -16,7 +16,7 @@ type AttachmentComposerProps = {
   placeholder?: string;
 };
 
-const filePickerAccept = "image/*,text/*,.md,.markdown,.json,.jsonc,.csv,.tsv,.yaml,.yml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rb,.go,.rs,.java,.c,.h,.cpp,.hpp,.cs,.sh,.bash,.zsh,.sql,.log,.ini,.toml,.env,.conf,.cfg";
+const filePickerAccept = "image/*,text/*,.md,.markdown,.json,.jsonc,.csv,.tsv,.yaml,.yml,.xml,.html,.css,.js,.jsx,.ts,.tsx,.py,.rb,.go,.rs,.java,.c,.h,.cpp,.hpp,.cs,.sh,.bash,.zsh,.sql,.log,.ini,.toml,.env,.conf,.cfg,.pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.rtf,.epub";
 
 /**
  * The built-in composer is text-only. This one keeps its markup and classes so
@@ -85,7 +85,7 @@ export function AttachmentComposer({ variant, placeholder = "Ask anything..." }:
 
   function handleSubmit() {
     if (!canSend) return;
-    void processMessage({ role: "user", content: attachmentsToContent(text, attachments) });
+    void processMessage({ role: "user", content: attachmentsToContent(text, attachments) as never });
     setText("");
     setAttachments([]);
     setError(null);
@@ -134,18 +134,37 @@ export function AttachmentComposer({ variant, placeholder = "Ask anything..." }:
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 6,
+                    gap: 8,
                     height: 56,
-                    maxWidth: 190,
+                    maxWidth: 210,
                     padding: "0 10px",
                     borderRadius: 10,
-                    background: "var(--openui-sunk-light, #f4f4f4)",
+                    border: "1px solid var(--openui-border-default, rgba(0,0,0,0.12))",
+                    background: "var(--openui-background, #fff)",
                     color: "var(--openui-text-neutral-primary, #111)",
                     fontSize: 12,
                   }}
                 >
-                  <FileText size={16} style={{ flexShrink: 0 }} />
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachment.name}</span>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      flexShrink: 0,
+                      padding: "3px 5px",
+                      borderRadius: 5,
+                      background: "var(--openui-sunk-light, #f4f4f4)",
+                      fontSize: 9,
+                      fontWeight: 700,
+                      letterSpacing: 0.4,
+                    }}
+                  >
+                    {documentBadge(attachment.name)}
+                  </span>
+                  <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attachment.name}</span>
+                    <span style={{ fontSize: 10, color: "var(--openui-text-neutral-secondary, #666)" }}>
+                      {attachment.pages ? `${attachment.pages} page${attachment.pages === 1 ? "" : "s"}` : `${Math.round(attachment.text.length / 1000)}k chars`}
+                    </span>
+                  </span>
                 </div>
               )}
               <button
@@ -240,4 +259,9 @@ export function AttachmentComposer({ variant, placeholder = "Ask anything..." }:
       )}
     </div>
   );
+}
+
+function documentBadge(name: string) {
+  const extension = name.split(".").pop()?.toUpperCase() ?? "FILE";
+  return extension.length > 4 ? extension.slice(0, 4) : extension;
 }

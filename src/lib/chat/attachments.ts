@@ -1,7 +1,9 @@
 // Attachments in the browser: the composer reads files, shrinks photos and
-// forwards them with the next message. Images travel as base64 binary parts;
-// text files are folded into the prompt because every supported model accepts
-// text, while file parts differ between providers.
+// forwards them with the next message. Images travel as base64 binary parts.
+// Text and documents travel as a `document` part, which the message format
+// expands into text for the model but the chat renders as a compact file card.
+
+import { withBase } from "@/lib/base-path";
 
 export const MAX_ATTACHMENTS = 4;
 // Vision models downscale photos anyway; 1280px keeps detail without making a
@@ -9,11 +11,15 @@ export const MAX_ATTACHMENTS = 4;
 export const MAX_IMAGE_SIDE = 1280;
 export const MAX_IMAGE_CHARS = 900_000;
 export const MAX_TEXT_CHARS = 100_000;
+export const MAX_TEXT_BYTES = 4_000_000;
+export const MAX_DOCUMENT_BYTES = 20_000_000;
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const TEXT_EXTENSIONS =
   /\.(txt|text|md|markdown|json|jsonc|csv|tsv|ya?ml|xml|html?|css|scss|js|jsx|ts|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cs|sh|bash|zsh|sql|log|ini|toml|env|conf|cfg)$/i;
+
+const DOCUMENT_EXTENSIONS = /\.(pdf|docx|xlsx|pptx|odt|ods|odp|rtf|epub)$/i;
 
 export type ImageAttachment = {
   id: string;
@@ -24,19 +30,24 @@ export type ImageAttachment = {
   data: string;
 };
 
-export type TextAttachment = {
+export type DocumentAttachment = {
   id: string;
-  kind: "text";
+  kind: "document";
   name: string;
   mimeType: string;
+  /** Extracted or original plain text, ready to send to the model. */
   text: string;
+  pages?: number;
+  /** True when the text was cut to MAX_TEXT_CHARS. */
+  truncated?: boolean;
 };
 
-export type Attachment = ImageAttachment | TextAttachment;
+export type Attachment = ImageAttachment | DocumentAttachment;
 
 export type ContentPart =
   | { type: "text"; text: string }
-  | { type: "binary"; mimeType: string; data: string; filename: string };
+  | { type: "binary"; mimeType: string; data: string; filename: string }
+  | { type: "document"; name: string; mimeType: string; text: string; pages?: number };
 
 export function isImageFile(file: File) {
   return IMAGE_TYPES.has(file.type.toLowerCase()) || /\.(jpe?g|png|webp|gif)$/i.test(file.name);
@@ -46,35 +57,41 @@ export function isTextFile(file: File) {
   return file.type.startsWith("text/") || TEXT_EXTENSIONS.test(file.name);
 }
 
+export function isDocumentFile(file: File) {
+  return DOCUMENT_EXTENSIONS.test(file.name);
+}
+
 /** A short, readable reason to show in the composer when a file cannot be attached. */
 export function unsupportedFileMessage(name: string) {
-  return `"${name}" is not supported. Attach images or text files (txt, md, csv, json, code).`;
+  return `"${name}" is not supported. Attach images, text files, or documents (PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, EPUB).`;
 }
 
 /**
  * Turn the draft and its attachments into the AG-UI content the chat store
- * accepts. Text files become fenced blocks; images stay binary so the provider
- * receives them as image input rather than as a wall of base64.
+ * accepts. Documents become `document` parts so the chat can show a file card
+ * instead of a wall of text; the message format expands them for the model.
  */
 export function attachmentsToContent(text: string, attachments: Attachment[]): string | ContentPart[] {
-  const textFiles = attachments.filter((a): a is TextAttachment => a.kind === "text");
+  const documents = attachments.filter((a): a is DocumentAttachment => a.kind === "document");
   const images = attachments.filter((a): a is ImageAttachment => a.kind === "image");
 
-  const prompt = [text.trim(), ...textFiles.map(textFileBlock)].filter(Boolean).join("\n\n");
-  if (images.length === 0) return prompt;
-
   const parts: ContentPart[] = [];
-  if (prompt) parts.push({ type: "text", text: prompt });
+  if (text.trim()) parts.push({ type: "text", text: text.trim() });
+  for (const document of documents) {
+    parts.push({
+      type: "document",
+      name: document.name,
+      mimeType: document.mimeType,
+      text: document.text,
+      ...(document.pages ? { pages: document.pages } : {}),
+    });
+  }
   for (const image of images) {
     parts.push({ type: "binary", mimeType: image.mimeType, data: image.data, filename: image.name });
   }
-  return parts.length === 1 && parts[0].type === "text" ? parts[0].text : parts;
-}
 
-function textFileBlock(file: TextAttachment) {
-  // Use a fence the file does not contain, so its own code blocks stay intact.
-  const fence = file.text.includes("```") ? "~~~~" : "```";
-  return `Attached file "${file.name}":\n${fence}\n${file.text.replace(/\s+$/, "")}\n${fence}`;
+  if (parts.length === 1 && parts[0].type === "text") return parts[0].text;
+  return parts;
 }
 
 /** Read one file into an attachment, or throw a message suitable for the composer. */
@@ -86,19 +103,103 @@ export async function readAttachment(file: File): Promise<Attachment> {
     return { id, kind: "image", name: file.name, mimeType, data };
   }
 
-  if (isTextFile(file)) {
-    if (file.size > 4_000_000) throw new Error(`"${file.name}" is too large (max 4 MB).`);
-    const text = await file.text();
+  if (isDocumentFile(file)) {
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      throw new Error(`"${file.name}" is too large (max ${Math.round(MAX_DOCUMENT_BYTES / 1_000_000)} MB).`);
+    }
+    const document = await extractDocument(file);
+    if (!document.text.trim()) {
+      throw new Error(`No text found in "${file.name}". Scanned PDFs need OCR; try a text-based file instead.`);
+    }
     return {
       id,
-      kind: "text",
+      kind: "document",
       name: file.name,
-      mimeType: file.type || "text/plain",
-      text: text.length > MAX_TEXT_CHARS ? `${text.slice(0, MAX_TEXT_CHARS)}\n\n[file truncated]` : text,
+      mimeType: file.type || mimeTypeForName(file.name),
+      text: clampText(document.text),
+      pages: document.pages,
+      truncated: document.truncated || document.text.length > MAX_TEXT_CHARS,
     };
   }
 
+  if (isTextFile(file)) {
+    if (file.size > MAX_TEXT_BYTES) {
+      throw new Error(`"${file.name}" is too large (max ${Math.round(MAX_TEXT_BYTES / 1_000_000)} MB).`);
+    }
+    return {
+      id,
+      kind: "document",
+      name: file.name,
+      mimeType: file.type || "text/plain",
+      text: clampText(await file.text()),
+    };
+  }
+
+  // Old binary Office files need a converter the browser does not run.
+  if (/\.(doc|xls|ppt)$/i.test(file.name)) {
+    throw new Error(`"${file.name}" is an old Office file. Save it as ${file.name.replace(/\.(doc|xls|ppt)$/i, (ext) => (ext.toLowerCase() === ".doc" ? ".docx" : ext.toLowerCase() === ".xls" ? ".xlsx" : ".pptx"))} or PDF and try again.`);
+  }
+
   throw new Error(unsupportedFileMessage(file.name));
+}
+
+type Extracted = { text: string; pages?: number; truncated?: boolean };
+
+/** Ask the server to pull text out of a PDF, DOCX, spreadsheet, deck or e-book. */
+async function extractDocument(file: File): Promise<Extracted> {
+  const form = new FormData();
+  form.append("file", file);
+
+  let response: Response;
+  try {
+    response = await fetch(withBase("/api/extract"), { method: "POST", body: form });
+  } catch {
+    throw new Error(`Could not read "${file.name}". Check your connection and try again.`);
+  }
+
+  const data = (await response.json().catch(() => null)) as
+    | { text?: unknown; pages?: unknown; truncated?: unknown; error?: { message?: string } | string }
+    | null;
+  if (!response.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message;
+    throw new Error(message || `Could not read "${file.name}".`);
+  }
+
+  return {
+    text: typeof data?.text === "string" ? data.text : "",
+    pages: typeof data?.pages === "number" ? data.pages : undefined,
+    truncated: data?.truncated === true,
+  };
+}
+
+function clampText(text: string) {
+  return text.length > MAX_TEXT_CHARS ? `${text.slice(0, MAX_TEXT_CHARS)}\n\n[file truncated]` : text;
+}
+
+function mimeTypeForName(name: string) {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  switch (extension) {
+    case "pdf":
+      return "application/pdf";
+    case "docx":
+      return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    case "xlsx":
+      return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    case "pptx":
+      return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    case "odt":
+      return "application/vnd.oasis.opendocument.text";
+    case "ods":
+      return "application/vnd.oasis.opendocument.spreadsheet";
+    case "odp":
+      return "application/vnd.oasis.opendocument.presentation";
+    case "rtf":
+      return "application/rtf";
+    case "epub":
+      return "application/epub+zip";
+    default:
+      return "text/plain";
+  }
 }
 
 /** Resize and re-encode a photo so one request stays small enough to stream. */

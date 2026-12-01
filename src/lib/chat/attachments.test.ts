@@ -11,7 +11,7 @@ const image: Attachment = {
 
 const textFile: Attachment = {
   id: "txt-1",
-  kind: "text",
+  kind: "document",
   name: "notes.md",
   mimeType: "text/markdown",
   text: "# Notes\n\nhello",
@@ -22,16 +22,17 @@ describe("attachmentsToContent", () => {
     expect(attachmentsToContent("  hello  ", [])).toBe("hello");
   });
 
-  it("folds text files into the prompt", () => {
-    const content = attachmentsToContent("summarise", [textFile]);
-    expect(content).toContain("summarise");
-    expect(content).toContain('Attached file "notes.md"');
-    expect(content).toContain("```\n# Notes\n\nhello\n```");
+  it("keeps text files as document parts instead of folding them into the prompt", () => {
+    expect(attachmentsToContent("summarise", [textFile])).toEqual([
+      { type: "text", text: "summarise" },
+      { type: "document", name: "notes.md", mimeType: "text/markdown", text: "# Notes\n\nhello" },
+    ]);
   });
 
-  it("uses a longer fence when the file already contains one", () => {
-    const content = attachmentsToContent("", [{ ...textFile, text: "```js\ncode\n```" }]);
-    expect(content).toContain("~~~~\n```js\ncode\n```\n~~~~");
+  it("lets a document be sent on its own", () => {
+    expect(attachmentsToContent("   ", [textFile])).toEqual([
+      { type: "document", name: "notes.md", mimeType: "text/markdown", text: "# Notes\n\nhello" },
+    ]);
   });
 
   it("keeps images as binary parts next to the text", () => {
