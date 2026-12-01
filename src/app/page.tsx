@@ -4,7 +4,7 @@ import "@openuidev/react-ui/styles/index.css";
 
 import { AgentInterface, fetchLLM, openAIResponsesAdapter } from "@openuidev/react-ui";
 import type { ActionEvent } from "@openuidev/react-lang";
-import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
+import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, Settings, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
@@ -74,25 +74,6 @@ export default function Home() {
   // The library reads its mode from its own ThemeProvider, not from AgentInterface's theme.
   return (
     <ThemeProvider mode="light">
-      <a
-        href={withBase("/settings")}
-        style={{
-          position: "fixed",
-          right: 16,
-          top: 16,
-          zIndex: 50,
-          borderRadius: 9999,
-          border: "1px solid var(--openui-border-default, rgba(0,0,0,0.12))",
-          background: "var(--openui-background, #fff)",
-          padding: "6px 12px",
-          fontSize: 14,
-          boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
-          textDecoration: "none",
-          color: "var(--openui-foreground, #111)",
-        }}
-      >
-        ⚙️ Налаштування
-      </a>
       <div className="chat-shell">
         <AgentInterface
           llm={llm}
@@ -106,6 +87,18 @@ export default function Home() {
           components={{ UserMessage: AttachmentUserMessage }}
         >
           <AgentInterface.ThreadHeader showChatTitle={false} />
+          <AgentInterface.Sidebar>
+            <AgentInterface.SidebarHeader logo={<img src={withBase("/shiro-face.svg")} alt="" className="welcome-mascot" />} agentName="OpenUI" />
+            <AgentInterface.SidebarContent>
+              <AgentInterface.ThreadList />
+            </AgentInterface.SidebarContent>
+            <AgentInterface.SidebarSeparator />
+            <AgentInterface.SidebarFooter>
+              <AgentInterface.SidebarItem icon={<Settings size={16} />} onClick={() => (window.location.href = withBase("/settings"))}>
+                Налаштування
+              </AgentInterface.SidebarItem>
+            </AgentInterface.SidebarFooter>
+          </AgentInterface.Sidebar>
           <AgentInterface.Welcome className="openui-agent-welcome-screen--with-composer" glowAnimation>
             <WelcomeWithAttachments
               image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
