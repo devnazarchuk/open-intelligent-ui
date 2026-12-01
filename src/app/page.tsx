@@ -17,6 +17,9 @@ import { loadSettings, settingsToConfig } from "@/lib/settings";
 import { webUrl } from "@/lib/components/style";
 import { library } from "@/lib/library";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
+import { AttachmentComposer } from "@/components/chat/attachment-composer";
+import { AttachmentUserMessage } from "@/components/chat/attachment-user-message";
+import { WelcomeWithAttachments } from "@/components/chat/welcome-with-attachments";
 
 // The chat opens @OpenUrl with a plain window.open of whatever URL the model wrote, and on
 // openui.com this page shares its origin with the rest of the site. So only http(s) URLs open,
@@ -104,14 +107,19 @@ export default function Home() {
           logoUrl={withBase("/shiro-face.svg")}
           theme={{ mode: "light" }}
           starters={starters}
+          components={{ UserMessage: AttachmentUserMessage }}
         >
           <AgentInterface.ThreadHeader showChatTitle={false} />
-          <AgentInterface.Welcome
-            image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
-            title="What can I help with?"
-            starterVariant="card"
-            glowAnimation
-          />
+          <AgentInterface.Welcome className="openui-agent-welcome-screen--with-composer" glowAnimation>
+            <WelcomeWithAttachments
+              image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
+              title="What can I help with?"
+              starters={starters}
+            />
+          </AgentInterface.Welcome>
+          <AgentInterface.Composer>
+            <AttachmentComposer variant="thread" />
+          </AgentInterface.Composer>
           <SaveMessages />
         </AgentInterface>
       </div>
