@@ -46,7 +46,17 @@ function write(key: string, value: unknown) {
 }
 
 const titleOf = (message: Message) => {
-  const text = typeof message.content === "string" ? message.content : "";
+  const content = message.content;
+  const text = typeof content === "string"
+    ? content
+    : Array.isArray(content)
+      ? content
+          .map((part) => {
+            const { type, text } = part as { type?: string; text?: string };
+            return (type === "text" || type === "input_text") && typeof text === "string" ? text : "";
+          })
+          .join(" ")
+      : "";
   return text.replace(/\s+/g, " ").trim().slice(0, 60) || "New chat";
 };
 
