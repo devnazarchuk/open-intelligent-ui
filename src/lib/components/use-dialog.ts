@@ -11,7 +11,7 @@ export function useDialog(container: RefObject<HTMLElement | null>, open: boolea
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") { close(); return; }
       if (event.key !== "Tab" || !container.current) return;
-      const elements = Array.from(container.current.querySelectorAll<HTMLElement>('button,select,a[href],[tabindex="0"]')).filter((item) => item.offsetParent !== null);
+      const elements = Array.from(container.current.querySelectorAll<HTMLElement>('button,select,input,textarea,a[href],[tabindex="0"]')).filter((item) => item.offsetParent !== null);
       const first = elements[0]; const last = elements[elements.length - 1];
       if (!first || !last) return;
       if (event.shiftKey && (document.activeElement === first || document.activeElement === container.current)) { event.preventDefault(); last.focus(); }

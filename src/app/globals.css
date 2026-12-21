@@ -105,6 +105,25 @@ strong {
   height: auto;
 }
 
+/* The footer's Settings entry should sit on the same 28px row and use the same
+   14px glyph as New Chat and the history rows, but keep its own colours. */
+.chat-shell .openui-agent-sidebar-footer .openui-agent-sidebar-item__icon {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+
+.chat-shell .openui-agent-sidebar-footer .openui-agent-sidebar-item__label {
+  font: var(--openui-text-label-sm);
+  letter-spacing: var(--openui-text-label-sm-letter-spacing);
+  font-variation-settings: var(--openui-font-variation-regular);
+}
+
+.chat-shell .openui-agent-sidebar-container--collapsed .openui-agent-sidebar-footer .openui-agent-sidebar-item__icon {
+  width: 32px;
+  height: 32px;
+}
+
 /* Eight starters: two rows of four cards instead of one squeezed row. */
 .chat-shell .openui-agent-conversation-starter--card {
   display: grid;

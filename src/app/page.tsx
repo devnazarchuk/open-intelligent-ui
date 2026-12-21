@@ -2,20 +2,21 @@
 import "@/lib/devtools";
 import "@openuidev/react-ui/styles/index.css";
 
-import {
-  AgentInterface,
-  fetchLLM,
-  openAIConversationMessageFormat,
-  openAIResponsesAdapter,
-} from "@openuidev/react-ui";
+import { AgentInterface, fetchLLM, openAIResponsesAdapter } from "@openuidev/react-ui";
 import type { ActionEvent } from "@openuidev/react-lang";
-import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
+import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Moon, Plane, Settings, Sun, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
+import { attachmentMessageFormat } from "@/lib/chat/message-format";
+import { loadSettings, settingsToConfig } from "@/lib/settings";
 import { webUrl } from "@/lib/components/style";
+import { useThemeMode } from "@/lib/components/theme-mode";
 import { library } from "@/lib/library";
 import { ThemeProvider } from "@openuidev/intelligent-ui-library";
+import { AttachmentComposer } from "@/components/chat/attachment-composer";
+import { AttachmentUserMessage } from "@/components/chat/attachment-user-message";
+import { WelcomeWithAttachments } from "@/components/chat/welcome-with-attachments";
 
 // The chat opens @OpenUrl with a plain window.open of whatever URL the model wrote, and on
 // openui.com this page shares its origin with the rest of the site. So only http(s) URLs open,
@@ -44,7 +45,21 @@ const starters = [
 const llm = fetchLLM({
   url: withBase("/api/chat"),
   streamAdapter: openAIResponsesAdapter(),
-  messageFormat: openAIConversationMessageFormat,
+  messageFormat: attachmentMessageFormat,
+  fetch: async (input, init) => {
+    const settings = loadSettings();
+    const config = settingsToConfig(settings);
+    let body: Record<string, unknown> = {};
+    if (init?.body) {
+      try {
+        body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+    }
+    body.config = config;
+    return fetch(input, { ...init, body: JSON.stringify(body) });
+  },
 });
 
 // Threads and messages persist in localStorage (created once, on the client).
@@ -57,9 +72,11 @@ function onAction(event: ActionEvent) {
 }
 
 export default function Home() {
+  const { mode, setPreference } = useThemeMode();
+
   // The library reads its mode from its own ThemeProvider, not from AgentInterface's theme.
   return (
-    <ThemeProvider mode="light">
+    <ThemeProvider mode={mode}>
       <div className="chat-shell">
         <AgentInterface
           llm={llm}
@@ -68,16 +85,32 @@ export default function Home() {
           onAction={onAction}
           agentName="OpenUI"
           logoUrl={withBase("/shiro-face.svg")}
-          theme={{ mode: "light" }}
+          theme={{ mode }}
           starters={starters}
+          components={{ UserMessage: AttachmentUserMessage }}
         >
           <AgentInterface.ThreadHeader showChatTitle={false} />
-          <AgentInterface.Welcome
-            image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
-            title="What can I help with?"
-            starterVariant="card"
-            glowAnimation
-          />
+          <AgentInterface.SidebarFooter>
+            <AgentInterface.SidebarItem
+              icon={mode === "dark" ? <Sun size="1em" /> : <Moon size="1em" />}
+              onClick={() => setPreference(mode === "dark" ? "light" : "dark")}
+            >
+              {mode === "dark" ? "Light theme" : "Dark theme"}
+            </AgentInterface.SidebarItem>
+            <AgentInterface.SidebarItem icon={<Settings size="1em" />} onClick={() => (window.location.href = withBase("/settings"))}>
+              Settings
+            </AgentInterface.SidebarItem>
+          </AgentInterface.SidebarFooter>
+          <AgentInterface.Welcome className="openui-agent-welcome-screen--with-composer" glowAnimation>
+            <WelcomeWithAttachments
+              image={<img src={withBase("/shiro-woodworker.svg")} alt="" className="welcome-mascot" />}
+              title="What can I help with?"
+              starters={starters}
+            />
+          </AgentInterface.Welcome>
+          <AgentInterface.Composer>
+            <AttachmentComposer variant="thread" />
+          </AgentInterface.Composer>
           <SaveMessages />
         </AgentInterface>
       </div>

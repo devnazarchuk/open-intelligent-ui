@@ -9,7 +9,7 @@ import { z } from "zod/v4";
 import { useColorScheme } from "../scheme";
 import { loadMapLibre, rasterStyle, vectorStyle, type MapLibre } from "./basemap";
 import { boundsOf, coordinate, createPinElement, lngLat, partialLine, pinEmoji, reducedMotion, type LatLng } from "./map-utils";
-import { useDialog } from "./use-dialog";
+import { useDialog } from "../use-dialog";
 import { useStreetRoute } from "./use-street-route";
 
 const ROUTE = "route";

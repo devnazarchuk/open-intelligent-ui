@@ -1,0 +1,217 @@
+/* Attachments on top of the library chat: composer chips, the attachment card
+   in a user message and the document editor. The bubble, chip, image and
+   composer shells keep their @openuidev/react-ui classes; these rules only add
+   what the library does not ship. */
+
+.chat-composer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 728px;
+}
+
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-attachment {
+  position: relative;
+}
+
+.chat-attachment__image {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--openui-border-default);
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.chat-attachment__file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  max-width: 210px;
+  padding: 0 10px;
+  border: 1px solid var(--openui-border-default);
+  border-radius: 10px;
+  background: var(--openui-background);
+  color: var(--openui-text-neutral-primary);
+  font-size: 12px;
+}
+
+.chat-attachment__badge {
+  flex-shrink: 0;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--openui-sunk-light);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.chat-attachment__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chat-attachment__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-attachment__meta {
+  font-size: 10px;
+  color: var(--openui-text-neutral-secondary);
+}
+
+.chat-attachment__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--openui-foreground);
+  border-radius: 9999px;
+  background: var(--openui-inverted-background);
+  color: var(--openui-foreground);
+  cursor: pointer;
+}
+
+.chat-composer-actions {
+  gap: 4px;
+}
+
+.chat-composer-error {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--openui-text-danger-primary);
+}
+
+.chat-composer-hint {
+  font-size: 12px;
+  color: var(--openui-text-neutral-secondary);
+}
+
+.chat-user-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-user-text {
+  white-space: pre-wrap;
+}
+
+.chat-doc-chip {
+  max-width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-doc-chip__icon {
+  flex-shrink: 0;
+}
+
+.chat-doc-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--openui-overlay);
+}
+
+.chat-doc-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: 85vh;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--openui-background);
+  color: var(--openui-text-neutral-primary);
+  box-shadow: var(--openui-shadow-3xl);
+}
+
+.chat-doc-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--openui-border-default);
+}
+
+.chat-doc-dialog__badge {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--openui-sunk-light);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.chat-doc-dialog__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-doc-dialog__mime {
+  font-size: 12px;
+  color: var(--openui-text-neutral-secondary);
+}
+
+.chat-doc-dialog__close {
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-doc-dialog__text {
+  flex: 1;
+  min-height: 340px;
+  padding: 16px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--openui-background);
+  color: inherit;
+  font: var(--openui-text-code-default);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.chat-doc-dialog__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--openui-border-default);
+}
+
+.chat-doc-dialog__count {
+  flex: 1;
+  font-size: 12px;
+  color: var(--openui-text-neutral-secondary);
+}
